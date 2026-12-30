@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Heart</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    canvas {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      tg.setBackgroundColor("#000000");
+      tg.setHeaderColor("#000000");
+    }
+
+    const phrases = [
+      "Я люблю тебя", "Te amo", "Je t'aime", "Ich liebe dich",
+      "Seni seviyorum", "愛してる", "사랑해", "Ti amo",
+      "I love you", "Kocham cię", "Jag älskar dig", "Eu te amo",
+      "Ik hou van jou", "Anh yêu em", "Aku cinta kamu"
+    ];
+
+    const names = [
+      "Геля", "Gelya", "Gelia", "Gèlia",
+      "Gélia", "Γκέλια", "Геля ♥", "Gelya ♡",
+      "ジェリャ", "젤리야", "Gelya ✨", "Геля 🖤"
+    ];
+
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    let points = [];
+    let startTime = null;
+
+    function insideHeart(x, y) {
+      const nx = x * 1.35;
+      const ny = -y * 1.35 + 0.25;
+      const a = nx * nx + ny * ny - 1;
+      return (a * a * a - nx * nx * ny * ny * ny) <= 0;
+    }
+
+    function buildGrid() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      points = [];
+      const size = Math.min(w, h) * 0.9;
+      const cx = w / 2;
+      const cy = h / 2 + h * 0.03;
+
+      const stepY = 18;
+      const stepX = 96;
+      let idx = 0;
+
+      for (let py = cy - size / 2; py <= cy + size / 2; py += stepY) {
+        for (let px = cx - size / 2; px <= cx + size / 2; px += stepX) {
+          const nx = (px - cx) / (size / 2);
+          const ny = (py - cy) / (size / 2);
+
+          if (insideHeart(nx, ny)) {
+            const phrase = phrases[idx % phrases.length];
+            const name = names[idx % names.length];
+            const wave = (1 - nx) * 0.45 + (ny + 1) * 0.35 + (idx % 5) * 0.03;
+            const tone = 135 + Math.floor(((ny + 1) / 2) * 110);
+            points.push({
+              x: px + ((idx % 3) - 1) * 6,
+              y: py,
+              phrase: `${phrase} · ${name}`,
+              delay: wave,
+              color: `rgb(${tone}, ${Math.floor(tone * 0.22)}, ${Math.floor(tone * 0.26)})`
+            });
+            idx++;
+          }
+        }
+      }
+    }
+
+    function render(ts) {
+      if (!startTime) startTime = ts;
+      const elapsed = (ts - startTime) / 1000;
+      const progress = Math.min(elapsed / 4.5, 1.6);
+
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "600 10.5px -apple-system, BlinkMacSystemFont, sans-serif";
+
+      for (const p of points) {
+        const local = (progress - p.delay) * 2.2;
+        if (local <= 0) continue;
+        const alpha = Math.min(local, 1);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.phrase, p.x, p.y);
+      }
+
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(render);
+    }
+
+    window.addEventListener("resize", buildGrid);
+    buildGrid();
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
